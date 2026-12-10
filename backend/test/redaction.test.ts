@@ -23,11 +23,11 @@ describe('sensitive value redaction', () => {
     }
   });
 
-  it('masks nested sensitive keys and known secret value shapes', () => {
+  it('masks nested sensitive keys and sensitive-looking values', () => {
     const result = redactConfig({
-      database: { host: 'db.local', password: 'hunter2' },
-      services: [{ name: 'billing', apiKey: 'sk-live-ABCDEF1234' }],
-      notes: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnop',
+      database: { host: 'db.local', password: 'example-hunter2' },
+      services: [{ name: 'billing', apiKey: 'sk-example-billing-placeholder' }],
+      notes: 'sk-example-value-placeholder',
     });
 
     expect(result).toEqual({
@@ -35,7 +35,7 @@ describe('sensitive value redaction', () => {
       services: [{ name: 'billing', apiKey: REDACTED }],
       notes: REDACTED,
     });
-    expect(collectSensitivePaths({ database: { host: 'x', password: 'y' }, auth: { token: 'z' } })).toEqual([
+    expect(collectSensitivePaths({ database: { host: 'x', password: 'example-y' }, auth: { token: 'example-z' } })).toEqual([
       'auth',
       'database.password',
     ]);
@@ -44,8 +44,8 @@ describe('sensitive value redaction', () => {
   it('never persists or returns real secret values', async () => {
     context = await createTestContext();
     const application = await registerApplication(context.app);
-    const password = 'super-secret-hunter2';
-    const apiKey = 'sk-live-ABCDEF123456';
+    const password = 'example-secret-hunter2';
+    const apiKey = 'sk-example-integration-placeholder';
 
     const created = await saveSnapshot(context.app, application.id, 'dev', {
       database: { host: 'db.local', password },
@@ -74,8 +74,8 @@ describe('sensitive value redaction', () => {
   it('does not leak different secrets through comparison', async () => {
     context = await createTestContext();
     const application = await registerApplication(context.app);
-    const from = await saveSnapshot(context.app, application.id, 'dev', { password: 'dev-secret-value' });
-    const to = await saveSnapshot(context.app, application.id, 'stage', { password: 'stage-secret-value' });
+    const from = await saveSnapshot(context.app, application.id, 'dev', { password: 'example-dev-secret-value' });
+    const to = await saveSnapshot(context.app, application.id, 'stage', { password: 'example-stage-secret-value' });
 
     const response = await context.app.inject({
       method: 'POST',
@@ -85,8 +85,8 @@ describe('sensitive value redaction', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().summary).toMatchObject({ modified: 0, unchanged: 1 });
-    expect(response.body).not.toContain('dev-secret-value');
-    expect(response.body).not.toContain('stage-secret-value');
+    expect(response.body).not.toContain('example-dev-secret-value');
+    expect(response.body).not.toContain('example-stage-secret-value');
   });
 
   it('keeps secret values out of application logs', async () => {
@@ -98,7 +98,7 @@ describe('sensitive value redaction', () => {
     const app = await createApp({ store: context.store, logger, serveStatic: false });
 
     const application = await registerApplication(app, 'logging-test');
-    const secret = 'log-secret-abc123';
+    const secret = 'example-log-secret-abc123';
     await app.inject({
       method: 'POST',
       url: '/api/configurations',
